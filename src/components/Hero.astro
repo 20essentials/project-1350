@@ -1,0 +1,97 @@
+<canvas id='canvas'></canvas>
+
+<style>
+  body {
+    height: 100vh;
+    overflow: hidden;
+    background: black;
+    user-select: none;
+  }
+</style>
+
+<script>
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const dist = (x1, y1, x2, y2) => Math.hypot(x2 - x1, y2 - y1);
+
+  class Point {
+    constructor(ctx, win, mouse) {
+      this.ctx = ctx;
+      this.win = win;
+      this.mouse = mouse;
+      this.angle = rand(0, Math.PI * 2);
+      this.speed = rand(0.002, 0.01);
+      this.radius = rand(50, Math.min(win.w, win.h) * 0.5);
+      this.offset = rand(0, 1000);
+    }
+
+    draw(time) {
+      this.angle += this.speed;
+      const wobble = Math.sin(time * 0.002 + this.offset) * 40;
+      this.x = this.win.w / 2 + (this.radius 
+      + wobble) * Math.cos(this.angle);
+      this.y = this.win.h / 2 + (this.radius 
+      + wobble) * Math.sin(this.angle);
+
+      const d = dist(this.x, this.y, this.mouse.x, this.mouse.y);
+      const force = Math.max(0, 1 - d / 400);
+
+      const tx = lerp(this.x, this.mouse.x, force * 0.4);
+      const ty = lerp(this.y, this.mouse.y, force * 0.4);
+
+      const hue = (time * 0.05 + this.radius + d) % 360;
+      this.ctx.strokeStyle = `hsla(${hue},100%,60%,0.35)`;
+      this.ctx.lineWidth = force * 2 + 0.3;
+
+      this.ctx.beginPath();
+      this.ctx.moveTo(this.x, this.y);
+      this.ctx.lineTo(tx, ty);
+      this.ctx.stroke();
+    }
+  }
+
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const win = { w: innerWidth, h: innerHeight };
+  const mouse = { x: win.w / 2 , y: win.h / 2 };
+  const dpr = devicePixelRatio || 1;
+
+  const resize = () => {
+    win.w = innerWidth;
+    win.h = innerHeight;
+    canvas.width = win.w * dpr;
+    canvas.height = win.h * dpr;
+    canvas.style.width = win.w + 'px';
+    canvas.style.height = win.h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  resize();
+
+  const points = [];
+  const TOTAL = 3000;
+  for (let i = 0; i < TOTAL; i++) {
+    points.push(new Point(ctx, win, mouse));
+  }
+
+  addEventListener('resize', resize);
+  addEventListener('mousemove', e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+  });
+  addEventListener('touchmove', e => {
+    mouse.x = e.touches[0].clientX;
+    mouse.y = e.touches[0].clientY;
+  });
+
+  const clear = () => {
+    ctx.fillStyle = 'rgba(0,0,0,0.15)';
+    ctx.fillRect(0, 0, win.w, win.h);
+  };
+
+  const animate = time => {
+    clear();
+    for (const p of points) p.draw(time);
+    requestAnimationFrame(animate);
+  };
+  animate();
+</script>
